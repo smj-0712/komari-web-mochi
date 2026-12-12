@@ -1,4 +1,4 @@
-import type { LiveDataResponse } from "../types/LiveData";
+import type { GpuDevice, GpuInfo, LiveDataResponse } from "../types/LiveData";
 
 type RPC2Caller = <TParams = any, TResult = any>(
   method: string,
@@ -180,6 +180,25 @@ export class LiveDataBridge {
     }
   }
 
+  /**
+   * RPC 返回扁平字段 (gpu / gpu_count / gpu_average_usage / gpu_detailed_info)，
+   * 而 WS 与 /api/recent 返回嵌套的 gpu 对象；这里统一成嵌套结构。
+   */
+  private gpuFromRpc(rec: any): GpuInfo | undefined {
+    const detailed: GpuDevice[] = Array.isArray(rec.gpu_detailed_info)
+      ? rec.gpu_detailed_info
+      : [];
+    const flatUsage = typeof rec.gpu === "number" ? rec.gpu : 0;
+    const count = Number(rec.gpu_count) || detailed.length || (flatUsage > 0 ? 1 : 0);
+    if (count <= 0) return undefined;
+    const avg = Number(rec.gpu_average_usage);
+    return {
+      count,
+      average_usage: Number.isFinite(avg) && avg > 0 ? avg : flatUsage,
+      detailed_info: detailed,
+    };
+  }
+
   private fromRpc(result: Record<string, any>): LiveDataResponse {
     const online = Object.values(result)
       .filter((v: any) => v?.online)
@@ -208,10 +227,7 @@ export class LiveDataBridge {
           tcp: rec.connections ?? 0,
           udp: rec.connections_udp ?? 0,
         },
-        gpu:
-          rec.gpu !== undefined
-            ? { count: 0, average_usage: rec.gpu, detailed_info: [] }
-            : undefined,
+        gpu: this.gpuFromRpc(rec),
         uptime: rec.uptime ?? 0,
         process: rec.process ?? 0,
         message: "",

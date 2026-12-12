@@ -8,6 +8,7 @@ import type { Record } from "@/types/LiveData";
 import { MetricBar } from "./MetricBar";
 import { TrafficLimitChart } from "./TrafficLimitChart";
 import { usePingSummary } from "@/hooks/use-ping-summary";
+import { getGpuView } from "@/utils/gpuHelper";
 
 interface DesktopDetailsCardProps {
   node: NodeBasicInfo;
@@ -22,6 +23,7 @@ export const DesktopDetailsCard: React.FC<DesktopDetailsCardProps> = ({
   const runtimeStackRef = useRef<HTMLDivElement | null>(null);
   const [runtimeStackHeight, setRuntimeStackHeight] = useState<number | null>(null);
   const cpuUsage = liveData?.cpu.usage ?? 0;
+  const gpu = getGpuView(liveData);
   const memoryUsagePercent = node.mem_total && liveData ? (liveData.ram.used / node.mem_total) * 100 : 0;
   const diskUsagePercent = node.disk_total && liveData ? (liveData.disk.used / node.disk_total) * 100 : 0;
   const swapUsagePercent = node.swap_total && liveData ? (liveData.swap.used / node.swap_total) * 100 : 0;
@@ -136,6 +138,40 @@ export const DesktopDetailsCard: React.FC<DesktopDetailsCardProps> = ({
             </div>
             <MetricBar value={diskUsagePercent} />
           </div>
+          {gpu && gpu.devices.length === 0 && (
+            <div className="node-detail-metric">
+              <div className="node-detail-metric-head">
+                <span className="node-detail-metric-label">{t("nodeCard.gpu")}</span>
+                <span className="node-detail-metric-value">{`${gpu.usage.toFixed(1)}%`}</span>
+              </div>
+              <MetricBar value={gpu.usage} />
+            </div>
+          )}
+          {gpu?.devices.map((gpuDevice, index) => (
+            <div className="node-detail-metric" key={`gpu-${index}`}>
+              <div className="node-detail-metric-head">
+                <span className="node-detail-metric-label">
+                  {gpuDevice.name || `${t("nodeCard.gpu")} ${index + 1}`}
+                </span>
+                <span className="node-detail-metric-value">
+                  {`${gpuDevice.usage.toFixed(1)}%`}
+                  {gpuDevice.temperature !== undefined && ` · ${gpuDevice.temperature.toFixed(0)}°C`}
+                </span>
+              </div>
+              <MetricBar value={gpuDevice.usage} />
+              {gpuDevice.vramTotal > 0 && (
+                <>
+                  <div className="node-detail-metric-head">
+                    <span className="node-detail-metric-label">{t("nodeCard.vram")}</span>
+                    <span className="node-detail-metric-value">
+                      {`${formatBytes(gpuDevice.vramUsed)} / ${formatBytes(gpuDevice.vramTotal)}`}
+                    </span>
+                  </div>
+                  <MetricBar value={gpuDevice.vramPercent} />
+                </>
+              )}
+            </div>
+          ))}
           {node.swap_total > 0 && (
             <div className="node-detail-metric">
               <div className="node-detail-metric-head">

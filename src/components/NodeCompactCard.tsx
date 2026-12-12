@@ -9,6 +9,7 @@ import Flag from './Flag';
 import CustomTags from './CustomTags';
 import type { NodeBasicInfo } from '@/contexts/NodeListContext';
 import type { Record as LiveNodeData } from '@/types/LiveData';
+import { getGpuView } from '@/utils/gpuHelper';
 import './NodeCompactCard.css';
 
 interface NodeCompactCardProps {
@@ -69,6 +70,7 @@ const NodeCompactCard: React.FC<NodeCompactCardProps> = ({ basic, live, online, 
   const memUsage = basic.mem_total > 0 && live?.ram?.used ? (live.ram.used / basic.mem_total) * 100 : 0;
   const diskUsage = basic.disk_total > 0 && live?.disk?.used ? (live.disk.used / basic.disk_total) * 100 : 0;
   const load1 = live?.load?.load1 ?? 0;
+  const gpu = getGpuView(live);
   
   // 使用缓存的流量计算
   const trafficStats = getTrafficStats(
@@ -322,6 +324,15 @@ const NodeCompactCard: React.FC<NodeCompactCardProps> = ({ basic, live, online, 
                         {formatBytes(live.disk?.used ?? 0, isMobile)}/{formatBytes(basic.disk_total, isMobile)}
                       </Text>
                     </Flex>
+                    {gpu && (
+                      <Flex justify="between" align="center">
+                        <Text size="1" color="gray">GPU:</Text>
+                        <Text size="1">
+                          {gpu.usage.toFixed(1)}%
+                          {gpu.vramTotal > 0 && ` (${formatBytes(gpu.vramUsed, isMobile)}/${formatBytes(gpu.vramTotal, isMobile)})`}
+                        </Text>
+                      </Flex>
+                    )}
                     <Flex justify="between" align="center">
                       <Text size="1" color="gray">TCP/UDP:</Text>
                       <Text size="1">{live.connections?.tcp ?? 0}/{live.connections?.udp ?? 0}</Text>

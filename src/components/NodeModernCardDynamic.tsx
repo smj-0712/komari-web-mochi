@@ -1,13 +1,14 @@
 import React, { useMemo } from "react";
 import { Card, Flex, Text } from "@radix-ui/themes";
 import { useTranslation } from "react-i18next";
-import { Activity, HardDrive, Cpu, MemoryStick, Network, Clock, TrendingUp, TrendingDown, Zap } from "lucide-react";
+import { Activity, HardDrive, Cpu, MemoryStick, MonitorPlay, Network, Clock, TrendingUp, TrendingDown, Zap } from "lucide-react";
 import type { NodeBasicInfo } from "@/contexts/NodeListContext";
 import type { Record } from "@/types/LiveData";
 import { formatUptime } from "./Node";
 import { formatBytes, getTrafficStats } from "@/utils";
 import { usePublicInfo } from "@/contexts/PublicInfoContext";
 import { usePingSummary } from "@/hooks/use-ping-summary";
+import { getGpuView } from "@/utils/gpuHelper";
 import "./NodeModernCard.css";
 
 interface ModernCardDynamicProps {
@@ -90,6 +91,8 @@ const ModernCardDynamicComponent: React.FC<ModernCardDynamicProps> = ({
   // 直接计算使用率百分比
   const memoryPercent = basic.mem_total ? (liveData.ram.used / basic.mem_total) * 100 : 0;
   const diskPercent = basic.disk_total ? (liveData.disk.used / basic.disk_total) * 100 : 0;
+  // GPU：无 GPU 的节点返回 null，整行隐藏
+  const gpu = getGpuView(live);
 
   // 使用缓存的流量计算
   const trafficStats = getTrafficStats(
@@ -124,6 +127,7 @@ const ModernCardDynamicComponent: React.FC<ModernCardDynamicProps> = ({
     cpu: getProgressColor(liveData.cpu.usage),
     memory: getProgressColor(memoryPercent),
     disk: getProgressColor(diskPercent),
+    gpu: getProgressColor(gpu?.usage ?? 0),
     traffic: getProgressColor(trafficPercentage)
   };
   const pingStatsItem = pingSummary.items[0];
@@ -376,6 +380,42 @@ const ModernCardDynamicComponent: React.FC<ModernCardDynamicProps> = ({
               </Flex>
             </Flex>
           </div>
+          {/* GPU 使用率 - 仅在节点有 GPU 时显示 */}
+          {gpu && (
+            <div className="modern-metric-tile col-span-2 bg-accent-2/50 rounded-lg sm:rounded-xl p-2 sm:p-3 border border-accent-4 hover:bg-accent-3/50 min-w-0">
+              <Flex justify="between" align="center" mb="2">
+                <Flex gap="1" align="center">
+                  <MonitorPlay size={14} className="text-accent-10" />
+                  <Text size="1" weight="medium">{t("nodeCard.gpu", { defaultValue: "GPU" })}</Text>
+                  {gpu.count > 1 && (
+                    <Text size="1" color="gray">×{gpu.count}</Text>
+                  )}
+                </Flex>
+                <Text size="2" weight="bold" style={{ color: progressColors.gpu }}>
+                  {gpu.usage.toFixed(1)}%
+                </Text>
+              </Flex>
+              <div className="w-full bg-accent-4 rounded-full h-2 overflow-hidden">
+                <div
+                  className="usage-fill-modern h-full rounded-full relative"
+                  style={{
+                    '--progress-width': `${gpu.usage}%`,
+                    '--progress-color': progressColors.gpu
+                  } as React.CSSProperties}
+                />
+              </div>
+              {gpu.vramTotal > 0 && (
+                <div className="mt-1 text-[10px] sm:text-sm whitespace-nowrap overflow-hidden">
+                  <div className="transform origin-left scale-[0.85] sm:scale-100 inline-block">
+                    <Text size="1" color="gray">
+                      <span className="inline sm:hidden">{formatBytes(gpu.vramUsed, true)}/{formatBytes(gpu.vramTotal, true)}</span>
+                      <span className="hidden sm:inline">({formatBytes(gpu.vramUsed, false, 2)} / {formatBytes(gpu.vramTotal, false, 2)})</span>
+                    </Text>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {showPingPanel && (
@@ -527,6 +567,9 @@ export const ModernCardDynamic = React.memo(ModernCardDynamicComponent, (prev, n
     prevLive.cpu.usage === nextLive.cpu.usage &&
     prevLive.ram.used === nextLive.ram.used &&
     prevLive.disk.used === nextLive.disk.used &&
+    prevLive.gpu?.count === nextLive.gpu?.count &&
+    prevLive.gpu?.average_usage === nextLive.gpu?.average_usage &&
+    JSON.stringify(prevLive.gpu?.detailed_info) === JSON.stringify(nextLive.gpu?.detailed_info) &&
     prevLive.network.up === nextLive.network.up &&
     prevLive.network.down === nextLive.network.down &&
     prevLive.network.totalUp === nextLive.network.totalUp &&
