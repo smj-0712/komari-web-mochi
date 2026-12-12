@@ -367,6 +367,7 @@
     "loss": "Loss"
   },
   "chart": {
+    "noData": "No data",
     "cpu_usage": "CPU Usage",
     "process": "Processes",
     "network_up": "Upload",

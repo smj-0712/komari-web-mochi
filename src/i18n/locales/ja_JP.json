@@ -368,6 +368,7 @@
     "loss": "損失"
   },
   "chart": {
+    "noData": "データなし",
     "cpu_usage": "CPU使用率",
     "process": "プロセス数",
     "network_up": "アップロード",

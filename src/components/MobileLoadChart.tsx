@@ -15,6 +15,8 @@ import {
 import fillMissingTimePoints, { type RecordFormat } from "@/utils/RecordHelper";
 import { usePublicInfo } from "@/contexts/PublicInfoContext";
 import Loading from "@/components/loading";
+import { getGpuView } from "@/utils/gpuHelper";
+import { METRIC_CONFIGS } from "@/types/LoadData";
 import "./MobileChart.css";
 
 interface MobileLoadChartProps {
@@ -225,7 +227,7 @@ export const MobileLoadChart: React.FC<MobileLoadChartProps> = ({
             displayValue = formatBytes(entry.value) + "/s";
           } else if (chartTitle === t("nodeCard.disk")) {
             displayValue = formatBytes(entry.value);
-          } else if (entry.name === "CPU" || entry.name === "ram") {
+          } else if (entry.name === "CPU" || entry.name === "ram" || entry.name === "gpu") {
             displayValue = entry.value.toFixed(1) + "%";
           }
           
@@ -239,6 +241,12 @@ export const MobileLoadChart: React.FC<MobileLoadChartProps> = ({
     );
   };
 
+  // GPU：无 GPU 的节点不显示卡片；历史接口没有 gpu 数据时显示"无数据"
+  const gpuView = getGpuView(liveData);
+  const gpuHasData = chartData.some(
+    (item) => typeof item.gpu === "number" && Number.isFinite(item.gpu)
+  );
+
   const charts = [
     {
       title: "CPU",
@@ -249,6 +257,29 @@ export const MobileLoadChart: React.FC<MobileLoadChartProps> = ({
       formatter: (value: number) => `${value.toFixed(1)}%`,
       domain: [0, 100],
     },
+    ...(gpuView
+      ? [
+          {
+            title: t("nodeCard.gpu"),
+            value: (
+              <Flex direction="column" align="end" gap="0">
+                <Text size="1">{gpuView.usage.toFixed(1)}%</Text>
+                {gpuView.vramTotal > 0 && (
+                  <Text size="1" color="gray">
+                    {t("nodeCard.vram")}: {formatBytes(gpuView.vramUsed)} / {formatBytes(gpuView.vramTotal)}
+                  </Text>
+                )}
+              </Flex>
+            ),
+            data: chartData,
+            dataKey: "gpu",
+            color: METRIC_CONFIGS.gpu.color as string,
+            formatter: (value: number) => `${value.toFixed(1)}%`,
+            domain: [0, METRIC_CONFIGS.gpu.max ?? 100],
+            empty: !gpuHasData,
+          },
+        ]
+      : []),
     {
       title: t("nodeCard.ram"),
       value: liveData?.ram?.used
@@ -362,6 +393,14 @@ export const MobileLoadChart: React.FC<MobileLoadChartProps> = ({
               <Text size="2" weight="medium" className="mobile-chart-title">{chart.title}</Text>
               <div className="mobile-chart-value">{chart.value}</div>
             </div>
+            {chart.empty ? (
+              <div
+                className="mobile-chart flex items-center justify-center"
+                style={{ color: "var(--gray-11)" }}
+              >
+                <Text size="1">{t("chart.noData")}</Text>
+              </div>
+            ) : (
             <div className="mobile-chart">
               <ResponsiveContainer width="100%" height="100%">
                 {chart.isMultiLine ? (
@@ -416,6 +455,7 @@ export const MobileLoadChart: React.FC<MobileLoadChartProps> = ({
                 )}
               </ResponsiveContainer>
             </div>
+            )}
               </Card>
           ))}
         </div>

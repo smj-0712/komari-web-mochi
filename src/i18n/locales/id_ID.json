@@ -169,6 +169,7 @@
     }
   },
   "chart": {
+    "noData": "Tidak ada data",
     "avg": "Rata-rata",
     "connections": "Koneksi",
     "cpu_usage": "Penggunaan CPU",

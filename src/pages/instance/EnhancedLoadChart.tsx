@@ -17,9 +17,11 @@ import {
   Tooltip,
   CartesianGrid,
 } from "recharts";
+import { METRIC_CONFIGS } from "@/types/LoadData";
 import { usePublicInfo } from "@/contexts/PublicInfoContext";
 import Loading from "@/components/loading";
-import { Cpu, HardDrive, Server, Network, Activity, Link } from "lucide-react";
+import { Cpu, HardDrive, Server, Network, Activity, Link, MonitorPlay } from "lucide-react";
+import { getGpuView } from "@/utils/gpuHelper";
 import "@/components/DesktopChart.css";
 
 type EnhancedLoadChartProps = {
@@ -188,6 +190,9 @@ const EnhancedLoadChart = ({ data = [] }: EnhancedLoadChartProps) => {
           if (entry.name === "cpu") {
             displayValue = `${entry.value.toFixed(1)}%`;
             displayName = "CPU";
+          } else if (entry.name === "gpu") {
+            displayValue = `${entry.value.toFixed(1)}%`;
+            displayName = t("nodeCard.gpu");
           } else if (entry.name === "ram") {
             displayValue = `${entry.value.toFixed(1)}%`;
             displayName = t("nodeCard.ram");
@@ -249,6 +254,12 @@ const EnhancedLoadChart = ({ data = [] }: EnhancedLoadChartProps) => {
     strokeWidth: 2,
   };
 
+  // GPU：无 GPU 的节点不显示卡片；历史接口没有 gpu 数据时显示"无数据"
+  const gpuView = getGpuView(live_data);
+  const gpuHasData = chartData.some(
+    (item) => typeof item.gpu === "number" && Number.isFinite(item.gpu)
+  );
+
   const charts = [
     {
       title: "CPU",
@@ -261,6 +272,31 @@ const EnhancedLoadChart = ({ data = [] }: EnhancedLoadChartProps) => {
       formatter: (value: number) => `${value.toFixed(1)}%`,
       type: "area",
     },
+    ...(gpuView
+      ? [
+          {
+            title: t("nodeCard.gpu"),
+            icon: <MonitorPlay size={16} />,
+            value: (
+              <Flex direction="column" align="end" gap="0">
+                <Text size="1">{gpuView.usage.toFixed(1)}%</Text>
+                {gpuView.vramTotal > 0 && (
+                  <Text size="1" color="gray">
+                    {t("nodeCard.vram")}: {formatBytes(gpuView.vramUsed)} / {formatBytes(gpuView.vramTotal)}
+                  </Text>
+                )}
+              </Flex>
+            ),
+            data: chartData,
+            dataKey: "gpu",
+            color: METRIC_CONFIGS.gpu.color as string,
+            domain: [0, METRIC_CONFIGS.gpu.max ?? 100],
+            formatter: (value: number) => `${value.toFixed(1)}%`,
+            type: "area",
+            empty: !gpuHasData,
+          },
+        ]
+      : []),
     {
       title: t("nodeCard.ram"),
       icon: <Server size={16} />,
@@ -430,6 +466,14 @@ const EnhancedLoadChart = ({ data = [] }: EnhancedLoadChartProps) => {
                 </div>
                 <div className="desktop-chart-value">{chart.value}</div>
               </div>
+              {chart.empty ? (
+                <div
+                  className="desktop-chart-container flex items-center justify-center"
+                  style={{ color: "var(--gray-11)" }}
+                >
+                  <Text size="2">{t("chart.noData")}</Text>
+                </div>
+              ) : (
               <div className="desktop-chart-container">
                 <ResponsiveContainer width="100%" height="100%">
                   {chart.type === "area" ? (
@@ -551,6 +595,7 @@ const EnhancedLoadChart = ({ data = [] }: EnhancedLoadChartProps) => {
                   )}
                 </ResponsiveContainer>
               </div>
+              )}
             </Card>
           ))}
         </div>

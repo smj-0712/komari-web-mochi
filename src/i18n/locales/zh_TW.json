@@ -366,6 +366,7 @@
     "loss": "丟包"
   },
   "chart": {
+    "noData": "暫無資料",
     "cpu_usage": "CPU 使用率",
     "process": "處理程序數",
     "network_up": "上傳",

@@ -368,6 +368,7 @@
     "loss": "丢包"
   },
   "chart": {
+    "noData": "暂无数据",
     "cpu_usage": "CPU 使用率",
     "process": "进程数",
     "network_up": "上传",

@@ -31,7 +31,7 @@ export function liveDataToRecords(
     client: client,
     time: data.updated_at || "",
     cpu: data.cpu.usage ?? 0,
-    gpu: 0,
+    gpu: Number.isFinite(data.gpu?.average_usage) ? (data.gpu!.average_usage as number) : null,
     ram: data.ram.used ?? 0,
     ram_total: 0,
     swap: data.swap.used ?? 0,
